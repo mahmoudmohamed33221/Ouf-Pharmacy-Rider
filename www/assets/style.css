@@ -568,3 +568,9 @@ img,a,svg{-webkit-user-drag:none;user-drag:none}
 .dtab .c2b{grid-column:span 3;background:rgba(245,179,1,.17);border-color:rgba(245,179,1,.4)}
 .dtab .c4{grid-column:span 2;background:rgba(168,85,247,.17);border-color:rgba(168,85,247,.42)}
 .dtab small{line-height:1.3}
+
+/* زرار الشات (أصفر) + شارة غير المقروء */
+.ib.chat{position:relative}
+.ib.chat .cbd{border-color:var(--card)}
+.mchat{display:inline-flex;align-items:center;gap:3px;background:#F59E0B;color:#1a1205;border-radius:11px;padding:1px 8px 1px 6px;font-size:12px;font-weight:800;margin-inline-end:6px;animation:chBd .4s}
+.mchat svg{width:13px;height:13px;stroke-width:2.4}
