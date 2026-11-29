@@ -1,7 +1,7 @@
 // service worker: تشغيل أوفلاين للواجهة + إشعارات Firebase في الخلفية للمتصفح
 const BUILD = "__BUILD__";
 const CACHE = "mrf-" + BUILD;
-const SHELL = ["./", "index.html", "config.js", "assets/style.css", "assets/app.js", "assets/logo.png", "manifest.webmanifest"];
+const SHELL = ["./", "index.html", "config.js", "assets/style.css", "assets/app.js", "assets/chat.js", "assets/chat.css", "assets/logo.png", "manifest.webmanifest"];
 
 importScripts("config.js");
 try {
