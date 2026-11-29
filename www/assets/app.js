@@ -297,6 +297,7 @@
       S.pool.forEach(function (o) { cur[o.bon] = 1; if (wk && S.seen && !S.seen[o.bon]) fresh.push(o.bon); });
       S.seen = wk ? cur : null;      // أول تحميل بعد "يعمل الآن" بيعتبر الطلبات الموجودة معروفة (من غير إشعار)
       if (fresh.length) { beep(3); vib([250, 120, 250, 120, 250]); toast(fresh.length === 1 ? "طلب جديد #" + fresh[0] : "وصل " + fresh.length + " طلبات جديدة", "or", 4500); }
+      try { if (self.Chat) Chat.feed(r.chat || {}); } catch (e) {}
       S.loaded = true; render();
       S.mine.length ? startGeo() : stopGeo();
     });
@@ -413,7 +414,7 @@
   function custSection(c) {
     S.mapRef[c.bon || 0] = c;
     var nm = String(c.name || "").trim().split(/\s+/).slice(0, 3).join(" "), wa = "https://wa.me/2" + String(c.phone || "").replace(/^0/, "");
-    var btns = c.phone ? '<div class="cbtns sm"><a class="ib call" href="tel:' + esc(c.phone) + '" aria-label="اتصال">' + ic("phone") + '</a><a class="ib wa" href="' + esc(wa) + '" target="_blank" rel="noopener" aria-label="واتساب">' + ic("wa") + '</a><button class="ib chat" data-chat="1" aria-label="رسالة">' + ic("chat") + "</button></div>" : "";
+    var btns = c.phone ? '<div class="cbtns sm"><a class="ib call" href="tel:' + esc(c.phone) + '" aria-label="اتصال">' + ic("phone") + '</a><a class="ib wa" href="' + esc(wa) + '" target="_blank" rel="noopener" aria-label="واتساب">' + ic("wa") + '</a><button class="ib chat" data-chat="' + (c.bon || 0) + '" aria-label="محادثة مع العميل">' + ic("chat") + (self.Chat ? Chat.badge(c.bon) : "") + "</button></div>" : "";
     var addr = [c.area, c.street].filter(Boolean).join(" — ");
     return '<div class="ic-sec"><div class="ic-row"><div class="ic-txt"><span class="ic-lbl">العميل</span><b class="ic-name">' + esc(nm || "—") + "</b></div>" + btns + "</div>" +
       (addr || c.landmark ? '<div class="ic-row ic-adr"><div class="ic-txt"><span class="ic-lbl">العنوان :</span><div class="ic-addr">' + esc(addr || "—") + "</div>" + (c.landmark ? "<small>علامة مميزة : " + esc(c.landmark) + "</small>" : "") + '</div><div class="mapcol"><button class="ib map sm" data-map="' + (c.bon || 0) + '" aria-label="الموقع على الخريطة">' + ic("pin") + '</button><span class="kmtag" dir="ltr" title="المسافة من الصيدلية للعميل (للاطلاع فقط)">' + kmShow(c) + "</span></div></div>" : "") + "</div>";
@@ -479,7 +480,8 @@
   }
   function mineCard(o) {
     var k = "st" + o.bon, sb = STAGE_BTN[o.stage], et = S.etaTxt[o.bon] || ((o.stage === "accepted" || o.stage === "delivering") ? (S.pos && Date.now() - S.pos.t < 180000 ? "جاري حساب وقت الوصول…" : "شغّل الـGPS عشان يظهر وقت الوصول") : ""), tag = o.stage === "accepted" ? "تم القبول" : o.stage === "preparing" ? "جاري التجهيز" : "جاري التوصيل";
-    return accCard(o, '<span class="mtag ' + o.stage + '">' + tag + "</span>", function () {
+    var cu = self.Chat ? Chat.unread(o.bon) : 0;
+    return accCard(o, (cu ? '<span class="mchat">' + ic("chat") + cu + "</span>" : "") + '<span class="mtag ' + o.stage + '">' + tag + "</span>", function () {
       return stepsHTML(o.stage) + (et ? '<div class="eta">' + ic("clock") + esc(et) + "</div>" : "") + invBlock(o, true, o) +
         '<button class="btn ' + sb[2] + '" data-st="' + o.bon + "|" + sb[0] + '" style="margin-top:10px"' + (S.keys[k] ? " disabled" : "") + ">" + (S.keys[k] ? '<span class="spin"></span>' : sb[1]) + "</button>" +
         (o.stage === "accepted" ? '<button class="link" data-rel="' + o.bon + '" style="color:var(--bad)">تنازل عن الطلب</button>' : "");
@@ -815,7 +817,7 @@
     else if (d.open) { S.open = +d.open; render(); var cEl = $("c" + S.open); if (cEl) cEl.scrollIntoView({ block: "start", behavior: "smooth" }); }
     else if (d.close) { var cb = S.open; S.open = null; render(); var c2 = $("c" + cb); if (c2) c2.scrollIntoView({ block: "start", behavior: "auto" }); }
     else if (d.net) { var n2 = netState(); toast(n2.k === "off" ? "مفيش اتصال بالنت" + (n2.n ? " — " + n2.n + " خطوة مستنية" : "") : n2.n ? "جاري إرسال " + n2.n + " خطوة للسيرفر" : "النت ضعيف", n2.k === "off" ? "bad" : "or"); if (S.queue.length) scheduleFlush(0); else refresh(); }
-    else if (d.chat) toast("الشات مع العميل هيتفعّل قريب 💬");
+    else if (d.chat) { if (self.Chat) Chat.open(+d.chat); }
     else if (d.inv) {
       var box = t.closest(".inv"), on = !box.classList.contains("open"); S.inv[+d.inv] = on; box.classList.toggle("open", on);
       t.querySelector(".inv-title").textContent = on ? "صيدلية عوف" : "افتح الفاتورة";
@@ -825,6 +827,7 @@
   self.addEventListener("online", function () { if (S.view === "main") refresh(); });
   function exitApp() { var A = plug("App"); if (A && A.exitApp) { A.exitApp(); return; } S.exiting = true; history.go(-2); }
   function goBack() {
+    if (self.Chat && Chat.back()) return;
     var sh = $("sheet");
     if (!sh.hidden) { if (sh._cancel) sh._cancel(); else closeSheet(); return; }
     if (!$("drawer").hidden) { closeMenu(); return; }
@@ -942,12 +945,17 @@
     var PN = plug("PushNotifications"); if (!PN) { if (ask) toast("الإشعارات مش متاحة في النسخة دي", "bad"); return; }
     Promise.resolve(PN.checkPermissions()).then(function (s) { return s.receive === "granted" ? s : (s.receive === "denied" && !ask ? s : PN.requestPermissions()); }).then(function (s) {
       if (s.receive !== "granted") { S.pstep = "الإذن مش مسموح"; if (ask) toast("لازم تسمح بالإشعارات من إعدادات الموبايل", "bad"); return; }
+      try { PN.createChannel({ id: "ouf_chat_v1", name: "رسائل العملاء", description: "رسائل المحادثة مع العميل", importance: 5, visibility: 1, vibration: true, lights: true }); } catch (e) {}
       return Promise.resolve(PN.createChannel({ id: CFG.CHANNEL_ID || "ouf_orders_v2", name: "الطلبات الجديدة", description: "إشعارات الطلبات الجديدة", importance: 5, visibility: 1, vibration: true, lights: true })).catch(function () {}).then(function () {
         PN.removeAllListeners();
         PN.addListener("registration", function (t) { S.pushReady = true; S.pstep = "اتسجّل في Firebase"; sendToken(t.value); if (S.view === "main") render(); });
         PN.addListener("registrationError", function (e) { S.pushReady = false; S.pstep = "فشل التسجيل: " + String((e && (e.error || e.message)) || "").slice(0, 60); if (S.view === "main") render(); });
         PN.addListener("pushNotificationReceived", function () { onPush(); });
-        PN.addListener("pushNotificationActionPerformed", function () { S.tab = "new"; refresh(); });
+        PN.addListener("pushNotificationActionPerformed", function (a) {
+          var d = (a && a.notification && a.notification.data) || {};
+          if (d.type === "chat" && self.Chat) { refresh(); setTimeout(function () { Chat.open(+d.bon); }, 350); return; }
+          S.tab = "new"; refresh();
+        });
         return PN.register();
       });
     }).catch(function () {});
@@ -974,8 +982,18 @@
     navigator.serviceWorker.addEventListener("controllerchange", function () { if (!reloading && S.view !== "main") { reloading = true; location.reload(); } else if (!reloading) { S.updated = true; } });
     navigator.serviceWorker.register("sw.js").catch(function () {});
   }
+  function initChat() {
+    if (!self.Chat) return;
+    Chat.init({
+      role: "rider", url: CFG.ORDERS_URL, history: false,
+      creds: function () { var c = S.creds || {}; return { phone: c.phone, password: c.password }; },
+      peer: function (bon) { var o = null; S.mine.forEach(function (x) { if (x.bon === Number(bon)) o = x; }); o = o || {}; return { name: String(o.name || "").trim().split(/\s+/).slice(0, 3).join(" "), phone: o.phone || "", sub: "طلب #" + bon }; },
+      quick: ["أنا في الطريق 🛵", "وصلت عند حضرتك 📍", "ممكن تبعتلي اللوكيشن؟", "حضرتك فين بالظبط؟", "هتصل بيك دلوقتي 📞", "ثواني وهوصل ⏱️"],
+      onUnread: function () { if (S.view === "main" && !(self.Chat && Chat.isOpen())) render(); }
+    });
+  }
   function boot() {
-    applyTheme(); registerSW(); render();
+    applyTheme(); registerSW(); initChat(); render();
     if (!CFG.ORDERS_URL) return setView("login", "ORDERS_URL مش متظبط في config.js");
     if (!S.creds) return setView("login");
     loginFlow();
@@ -1066,13 +1084,4 @@
 // ===== شغل برنامج مش متصفح: ممنوع القائمة المنبثقة (كليك يمين / ضغطة مطولة) والتحديد والسحب (إلا داخل خانات الكتابة علشان اللصق يشتغل) =====
 (function () {
   var isField = function (t) { return !!(t && t.closest && t.closest("input,textarea,[contenteditable='true']")); };
-  document.addEventListener("contextmenu", function (e) { if (!isField(e.target)) e.preventDefault(); }, true);
-  document.addEventListener("selectstart", function (e) { if (!isField(e.target)) e.preventDefault(); }, true);
-  document.addEventListener("dragstart", function (e) { e.preventDefault(); }, true);
-  ["copy", "cut"].forEach(function (n) { document.addEventListener(n, function (e) { if (!isField(e.target)) e.preventDefault(); }, true); });
-  document.addEventListener("keydown", function (e) {
-    var k = String(e.key || "").toLowerCase();
-    if (e.key === "F12" || ((e.ctrlKey || e.metaKey) && (k === "u" || k === "s" || k === "p")) || ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === "i" || k === "j" || k === "c"))) e.preventDefault();
-  }, true);
-})();
-
+  document.addEventListener("contextmenu", function (e) { if (!i
