@@ -52,7 +52,7 @@ jobs:
           python3 - "$M" <<'PY'
           import sys,re
           p=sys.argv[1]; s=open(p,encoding='utf-8').read()
-          perms=["ACCESS_COARSE_LOCATION","ACCESS_FINE_LOCATION","POST_NOTIFICATIONS","VIBRATE"]
+          perms=["ACCESS_COARSE_LOCATION","ACCESS_FINE_LOCATION","POST_NOTIFICATIONS","VIBRATE","RECORD_AUDIO","MODIFY_AUDIO_SETTINGS"]
           add="".join('\n    <uses-permission android:name="android.permission.%s" />'%x for x in perms if 'android.permission.%s"'%x not in s)
           s=s.replace('<uses-permission android:name="android.permission.INTERNET" />','<uses-permission android:name="android.permission.INTERNET" />'+add,1)
           meta='\n        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="ouf_orders_v2" />'
