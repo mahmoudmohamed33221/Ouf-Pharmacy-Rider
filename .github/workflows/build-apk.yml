@@ -57,7 +57,7 @@ jobs:
           s=s.replace('<uses-permission android:name="android.permission.INTERNET" />','<uses-permission android:name="android.permission.INTERNET" />'+add,1)
           meta='\n        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="ouf_orders_v2" />'
           if 'default_notification_channel_id' not in s: s=s.replace('</application>',meta+'\n    </application>',1)
-          meta2='\n        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_ouf" />\n        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/ouf_notif" />'
+          meta2='\n        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_ouf" />'
           if 'default_notification_icon' not in s: s=s.replace('</application>',meta2+'\n    </application>',1)
           s=s.replace('android:allowBackup="true"','android:allowBackup="false"')
           open(p,'w',encoding='utf-8').write(s)
@@ -89,6 +89,26 @@ jobs:
         run: |
           pip install pillow -q
           python3 tools/make_android_icons.py android/app/src/main/res resources/icon-only.png
+
+      - name: Native notification service (لوجو التطبيق الملوّن في الإشعارات)
+        run: |
+          if [ ! -f google-services.json ]; then echo "no firebase: skip"; exit 0; fi
+          A=android
+          D=$A/app/src/main/java/com/muradpharmacy/rider
+          mkdir -p "$D"
+          sed 's/__PKG__/com.muradpharmacy.rider/' tools/OufMessagingService.java > "$D/OufMessagingService.java"
+          python3 - "$A/app/src/main/AndroidManifest.xml" "com.muradpharmacy.rider" <<'PY'
+          import sys
+          p, pkg = sys.argv[1], sys.argv[2]
+          s = open(p, encoding="utf-8").read()
+          svc = '    <service android:name="%s.OufMessagingService" android:exported="false"><intent-filter android:priority="100"><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter></service>\n' % pkg
+          if "OufMessagingService" not in s:
+              s = s.replace("</application>", svc + "    </application>", 1)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          sed -i '0,/^dependencies {/s##dependencies {\n    implementation "com.google.firebase:firebase-messaging:24.1.0"#' $A/app/build.gradle
+          grep -n "firebase-messaging" $A/app/build.gradle
+          grep -n "OufMessagingService" $A/app/src/main/AndroidManifest.xml
 
       - run: chmod +x android/gradlew
       - name: Build APK
