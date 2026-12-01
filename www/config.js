@@ -8,7 +8,7 @@ self.APP_CONFIG = {
   SUPPORT_PHONE: "01508800926",
 
   // رابط سكربت الطلبات (مشروع Apps Script "اوردارس") - نفس الرابط اللي في تطبيق العميل بالظبط
-  ORDERS_URL: "https://script.google.com/macros/s/AKfycbzd6xuteFII8bJ64fQvRf85ip1sAVPLsnVAjrxwFxt-afaBQOh_qHJdSS_lK9K33Gc/exec",
+  ORDERS_URL: "https://script.google.com/macros/s/AKfycbxMlp6onLFhlL14jxsE7PGjqFtN5cGBRbWUZV_zZ9Y6iA4L8alpBYQvU0rM4LpF5vU/exec",
 
   // مكان الصيدلية: بيتاخد لحظيًا من لينك الصيدلية في السيرفر (STORE_LOCATION في orders.gs / عمود "لوكيشن المحل") - مفيش إحداثيات هنا.
 
