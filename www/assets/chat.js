@@ -37,10 +37,11 @@
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
     send: '<path d="M21.5 3.5L2.8 10.6l7.3 2.9 2.9 7.3z"/><path d="M10.1 13.5l11.4-10"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
+    reply: '<path d="M10 8V4L3 11l7 7v-4.2c5.2 0 8.4 1.5 11 5.2-.8-5.8-4-10.4-11-11z" fill="currentColor" stroke="none"/>',
     play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>', pause: '<path d="M7 4h3.4v16H7zM13.6 4H17v16h-3.4z" fill="currentColor" stroke="none"/>',
     close: '<path d="M5 5l14 14M19 5L5 19"/>', down: '<path d="M6 9l6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>', warn: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
-    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', bike: '<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17 9 9h4l3 8M9 9 8 6H6M13 9h3"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', bike: '<circle cx="5" cy="16" r="3"/><circle cx="19" cy="16" r="3"/><path d="M7.5 14h5l4-4H10.5M12 14l-4-4"/><path d="M13 6h2l1.5 3 2 4"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'
   };
   var ic = function (n, c) { return '<svg viewBox="0 0 24 24" class="ci' + (c ? " " + c : "") + '" aria-hidden="true">' + (I[n] || "") + "</svg>"; };
@@ -93,8 +94,15 @@
   function b64ToBlob(b64, mime) { var bin = atob(b64), n = bin.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime || "application/octet-stream" }); }
   function blobToB64(b) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result).split(",")[1] || ""); }; r.onerror = no; r.readAsDataURL(b); }); }
   function mediaPut(fid, blob) { mediaMem[fid] = { url: URL.createObjectURL(blob), blob: blob }; if (CS) CS.then(function (c) { return c.put("/chatmedia/" + fid, new Response(blob, { headers: { "Content-Type": blob.type } })); }).catch(function () {}); }
+  var mediaInfl = {};
   function mediaGet(bon, fid, mime) {
     if (mediaMem[fid]) return Promise.resolve(mediaMem[fid]);
+    if (mediaInfl[fid]) return mediaInfl[fid];
+    var pr = mediaGet2(bon, fid, mime); mediaInfl[fid] = pr;
+    var clr = function () { delete mediaInfl[fid]; }; pr.then(clr, clr);
+    return pr;
+  }
+  function mediaGet2(bon, fid, mime) {
     var fromCache = CS ? CS.then(function (c) { return c.match("/chatmedia/" + fid); }).then(function (r) { return r ? r.blob() : null; }).catch(function () { return null; }) : Promise.resolve(null);
     return fromCache.then(function (b) {
       if (b) { mediaMem[fid] = { url: URL.createObjectURL(b), blob: b }; return mediaMem[fid]; }
@@ -137,16 +145,18 @@
     DOM = el("div", "cht r-" + O.role); DOM.id = "cht"; DOM.hidden = true; DOM.setAttribute("dir", "rtl");
     DOM.innerHTML =
       '<div class="cht-hd"><button class="hb" data-a="back" aria-label="رجوع">' + ic("back") + '</button><div class="av" data-r="av"></div>' +
-      '<div class="who" data-a="who"><b data-r="name"></b><small data-r="sub"></small></div>' +
+      '<div class="who" data-a="who"><em data-r="role"></em><b data-r="name"></b><small data-r="sub"></small></div>' +
       '<a class="hb call" data-r="call" aria-label="اتصال">' + ic("phone") + '</a></div>' +
       '<div class="cht-net" data-r="net" hidden>جاري الاتصال…</div>' +
       '<div class="cht-body" data-r="body"><div class="cht-list" data-r="list"></div></div>' +
       '<button class="cht-down" data-a="down" data-r="down" hidden>' + ic("down") + '<i data-r="dn"></i></button>' +
       '<div class="cht-quick" data-r="quick" hidden></div>' +
       '<div class="cht-note" data-r="note" hidden></div>' +
+      '<div class="cht-rp" data-r="rp" hidden><div class="rq"></div><button class="rx" data-a="rpx" aria-label="إلغاء الرد">' + ic("close") + '</button></div>' +
       '<div class="cht-bar" data-r="bar">' +
+      '<div class="inp"><textarea data-r="inp" rows="1" placeholder="اكتب رسالة…" maxlength="2000"></textarea>' +
       '<button class="ab" data-a="attach" aria-label="إرفاق">' + ic("clip") + '</button>' +
-      '<div class="inp"><textarea data-r="inp" rows="1" placeholder="اكتب رسالة…" maxlength="2000"></textarea></div>' +
+      '<button class="ab cm2" data-a="cam" aria-label="كاميرا" data-r="camb">' + ic("cam") + '</button></div>' +
       '<button class="sb mic" data-a="main" data-r="main" aria-label="تسجيل صوتي">' + ic("mic") + '</button></div>' +
       '<div class="cht-rec" data-r="rec" hidden><button class="rb del" data-a="rcancel" aria-label="إلغاء">' + ic("trash") + '</button>' +
       '<div class="rm"><i class="rd"></i><b data-r="rt">٠:٠٠</b><div class="lv" data-r="lv"></div></div>' +
@@ -163,6 +173,8 @@
     $('[data-r="fgal"]').addEventListener("change", function (e) { pickFiles(e.target.files); e.target.value = ""; });
     var body = $('[data-r="body"]');
     body.addEventListener("scroll", onScroll, { passive: true });
+    hookSwipe(body);
+    body.addEventListener("click", function (e) { var q = e.target.closest(".rq[data-rid]"); if (q) jumpTo(Number(q.getAttribute("data-rid"))); });
     // ضغطة مطوّلة على الرسالة = نسخ
     var lp = null;
     body.addEventListener("pointerdown", function (e) { var m = e.target.closest(".cm.txt"); if (!m) return; var x = e.clientX, y = e.clientY; lp = setTimeout(function () { lp = null; msgMenu(m, x, y); }, 520); });
@@ -185,9 +197,9 @@
     if (e.target.closest(".mtip")) return;
     if (!a) { var f = e.target.closest(".tk.fail"); if (f) { var row = f.closest(".cm"); retryItem(row && row.dataset.cli); } return; }
     var act = a.getAttribute("data-a");
-    if (act === "back") Chat.back(); else if (act === "down") scrollEnd(true); else if (act === "attach") attachSheet();
+    if (act === "back") Chat.back(); else if (act === "down") scrollEnd(true); else if (act === "attach") attachSheet(); else if (act === "cam") { var fc = $('[data-r="fcam"]'); if (fc) fc.click(); }
     else if (act === "main") { var has = $('[data-r="inp"]').value.trim(); if (has) sendFromInput(); else startRec(); }
-    else if (act === "rcancel") stopRec(false); else if (act === "rsend") stopRec(true);
+    else if (act === "rpx") { if (S) S.reply = null; rpBar(); } else if (act === "rcancel") stopRec(false); else if (act === "rsend") stopRec(true);
     else if (act === "q") sendText(a.getAttribute("data-t"));
   }
   function openUrl(u) {
@@ -230,7 +242,7 @@
     var list = $('[data-r="list"]'); list.innerHTML = "";
     $('[data-r="inp"]').value = ""; autoGrow(); mainBtn();
     $('[data-r="note"]').hidden = true; $('[data-r="bar"]').hidden = false; $('[data-r="rec"]').hidden = true; $('[data-r="net"]').hidden = true; $('[data-r="down"]').hidden = true;
-    header();
+    rpBar(); header();
     DOM.hidden = false; document.documentElement.classList.add("cht-lock");
     requestAnimationFrame(function () { DOM.classList.add("on"); });
     pushState();
@@ -255,9 +267,29 @@
     if (O.onUnread) try { O.onUnread(UN); } catch (e2) {}
   }
 
+  function cleanName(n) {
+    var w = String(n || "").replace(/^(الطيار|المندوب|العميل)\s+/, "").trim().split(/\s+/), o = [];
+    w.forEach(function (x) { if (x && o[o.length - 1] !== x) o.push(x); });
+    return o.join(" ");
+  }
+  function nameUnits(nm) {          // "عبد" + الاسم اللي بعده = اسم واحد (عبد الله / عبد الرحمن...)
+    var w = String(nm).split(/\s+/).filter(Boolean), u = [];
+    for (var i = 0; i < w.length; i++) {
+      if (/^عبد$/.test(w[i]) && i + 1 < w.length) { u.push(w[i] + " " + w[i + 1]); i++; } else u.push(w[i]);
+    }
+    return u;
+  }
+  function fitName(nm) {
+    var el_ = $('[data-r="name"]'), w = nameUnits(nm), n = Math.min(w.length, 3);      // أول 3 أسماء بس
+    function put() { el_.textContent = w.slice(0, n).join(" "); }
+    put();
+    var tries = 0;
+    (function fit() { if (!el_.clientWidth) { if (tries++ < 8) setTimeout(fit, 80); return; } while (n > 2 && el_.scrollWidth > el_.clientWidth + 1) { n--; put(); } })();      // لو لسه طويل: أول اسمين
+  }
   function header() {
-    var p = peerInfo(S.bon), nm = S.name || p.name || (O.role === "customer" ? "المندوب" : "العميل"), ph = S.phone || p.phone || "";
-    $('[data-r="name"]').textContent = nm;
+    var p = peerInfo(S.bon), nm = cleanName(S.name || p.name) || (O.role === "customer" ? "المندوب" : "العميل"), ph = S.phone || p.phone || "";
+    var lbl = O.role === "customer" ? "المندوب" : "العميل";
+    $('[data-r="role"]').textContent = lbl; fitName(nm);
     var av = $('[data-r="av"]'); av.innerHTML = O.role === "customer" ? ic("bike") : ic("user");
     var call = $('[data-r="call"]'); if (ph) { call.href = "tel:" + ph; call.hidden = false; } else call.hidden = true;
     subline();
@@ -269,8 +301,8 @@
     else if (S.typing) { t = "بيكتب الآن…"; cls = "act"; }
     else if (S.online) { t = "متصل الآن"; cls = "on"; }
     else if (S.seen) t = "آخر ظهور " + ago(S.seen);
-    else t = "طلب #" + num(S.bon);
-    var s = $('[data-r="sub"]'); s.textContent = t; s.className = cls;
+    var s = $('[data-r="sub"]'); s.className = cls;
+    s.innerHTML = '<span class="bn">#' + esc(String(S.bon)) + "</span>" + (t ? '<span class="st">' + esc(t) + "</span>" : "");
   }
 
   // ---------- عناصر الرسايل ----------
@@ -300,12 +332,63 @@
         (m.text ? '<div class="tx cap">' + linkify(m.text) + "</div>" : "") + metaHtml(m, mine);
       if (m.text) b.classList.add("hascap");
     } else if (m.kind === "audio") {
-      b.innerHTML = '<div class="au"><button class="ap" aria-label="تشغيل">' + ic("play") + '</button><div class="aw" dir="ltr"><div class="wb">' + bars(m.pk, 34) + '</div><div class="wp"></div></div><span class="ad">' + dur(m.dur) + '</span><button class="as" title="السرعة">١×</button></div>' + metaHtml(m, mine);
+      b.classList.add("hasau");
+      var sv = '<div class="slot"><span class="sv">' + ic(m.from === "rider" ? "bike" : "user") + '<i class="mb">' + ic("mic") + '</i></span><button class="as" title="السرعة">١×</button></div>';
+      var pl = '<button class="ap" aria-label="تشغيل">' + ic("play") + '</button>';
+      var bz = bars(m.pk, 44), am = '<div class="am"><div class="aw"><div class="wb"><div class="wg">' + bz + '</div><div class="wc">' + bz + '</div><b class="wd"></b></div></div><div class="ar">' + metaHtml(m, mine) + '<span class="ad">' + dur(m.dur) + '</span></div></div>';
+      b.innerHTML = '<div class="au">' + (mine ? am + pl + sv : sv + am + pl) + "</div>";
     } else {
       b.innerHTML = '<div class="tx">' + linkify(m.text) + "</div>" + metaHtml(m, mine);
     }
+    if (m.rp && !sys) b.insertAdjacentHTML("afterbegin", rqHtml(m.rp));
+    if (!sys) e.insertAdjacentHTML("afterbegin", '<span class="swi">' + ic("reply") + "</span>");
     e.appendChild(b);
     return e;
+  }
+  // ---------- الرد على رسالة (اقتباس) ----------
+  function snip(m) {
+    if (m.kind === "image") return "📷 " + (m.text ? String(m.text).slice(0, 60) : "صورة");
+    if (m.kind === "audio") return "🎤 رسالة صوتية" + (m.dur ? " (" + dur(m.dur) + ")" : "");
+    return String(m.text || "").replace(/\s+/g, " ").slice(0, 90);
+  }
+  function rqName(f) { return f === O.role ? "أنت" : (O.role === "customer" ? "المندوب" : "العميل"); }
+  function rqHtml(r) { return '<div class="rq" data-rid="' + (Number(r.id) || 0) + '"><b>' + esc(rqName(r.f)) + "</b><span>" + esc(r.t || snip({ kind: r.k })) + "</span></div>"; }
+  function rpBar() {
+    var bar = $('[data-r="rp"]'); if (!bar) return;
+    if (!S || !S.reply) { bar.hidden = true; return; }
+    bar.querySelector(".rq").innerHTML = "<b>" + esc(rqName(S.reply.f)) + "</b><span>" + esc(S.reply.t || snip({ kind: S.reply.k })) + "</span>";
+    bar.hidden = false;
+  }
+  function startReply(m) {
+    if (!S || !m || !m.id || S.closed) return;
+    S.reply = { id: m.id, f: m.from, k: m.kind, t: snip(m) }; rpBar();
+    try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
+    var i = $('[data-r="inp"]'); if (i) setTimeout(function () { i.focus(); }, 40);
+  }
+  function jumpTo(id) {
+    var t = S && S.byId[id]; if (!t || !t.el) { toast("الرسالة الأصلية مش موجودة هنا"); return; }
+    var b = body_(); b.scrollTo ? b.scrollTo({ top: Math.max(0, t.el.offsetTop - b.clientHeight / 3), behavior: "smooth" }) : (b.scrollTop = t.el.offsetTop);
+    t.el.classList.remove("hl"); void t.el.offsetWidth; t.el.classList.add("hl"); setTimeout(function () { if (t.el) t.el.classList.remove("hl"); }, 1500);
+  }
+  function hookSwipe(body) {
+    var sw = null;
+    body.addEventListener("touchstart", function (e) {
+      sw = null; if (e.touches.length !== 1 || !S) return;
+      var row = e.target.closest(".cm"); if (!row || row.classList.contains("sys") || e.target.closest(".aw,.ap,.as,a,.rq,img,.up")) return;
+      var t = e.touches[0]; sw = { row: row, x: t.clientX, y: t.clientY, dx: 0, lock: 0 };
+    }, { passive: true });
+    body.addEventListener("touchmove", function (e) {
+      if (!sw) return; var t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+      if (!sw.lock) { if (Math.abs(dy) > 9 && Math.abs(dy) >= Math.abs(dx)) { sw = null; return; } if (dx > 10 && dx > Math.abs(dy) * 1.4) sw.lock = 1; else return; }
+      dx = Math.max(0, Math.min(dx, 120)); sw.dx = dx; var mv = dx < 70 ? dx : 70 + (dx - 70) * 0.25;
+      sw.row.style.transition = "none"; sw.row.classList.add("sw"); sw.row.style.setProperty("--sx", mv + "px"); sw.row.classList.toggle("go", dx >= 64);
+    }, { passive: true });
+    var end = function () {
+      if (!sw) return; var row = sw.row, go = sw.dx >= 64 && sw.lock; sw = null;
+      row.style.transition = ""; row.style.setProperty("--sx", "0px"); row.classList.remove("sw", "go");
+      if (go) { var id = Number(row.dataset.id) || 0; startReply(S && S.byId[id]); }
+    };
+    body.addEventListener("touchend", end, { passive: true }); body.addEventListener("touchcancel", end, { passive: true });
   }
   function addItem(m, quiet) {
     if (!S) return null;
@@ -376,35 +459,66 @@
 
   // ---------- صوت (تشغيل) ----------
   function hookAudio(m) {
-    var root_ = m.el, btn = root_.querySelector(".ap"), wave = root_.querySelector(".aw"), prog = root_.querySelector(".wp"), tm = root_.querySelector(".ad"), spd = root_.querySelector(".as"), au = null, rate = 1;
+    var root_ = m.el, btn = root_.querySelector(".ap"), wave = root_.querySelector(".aw"), tm = root_.querySelector(".ad"), spd = root_.querySelector(".as"), au = null, rate = 1;
     var wb = root_.querySelector(".wb");
-    function ui(playing) { btn.innerHTML = ic(playing ? "pause" : "play"); root_.classList.toggle("playing", playing); }
-    function ensure() {
+    function ui(playing) { btn.innerHTML = ic(playing ? "pause" : "play"); root_.classList.toggle("playing", playing); if (playing) root_.classList.add("heard"); }
+    var loading = false, want = false, raf = 0;
+    function setProg(p) { wb.style.setProperty("--p", (p * 100).toFixed(2) + "%"); }
+    function curP() { var d = au && au.duration && isFinite(au.duration) ? au.duration : (m.dur || 1); return Math.min(1, au.currentTime / d); }
+    function loop() { if (!au || au.paused) { raf = 0; return; } if (!scrub) setProg(curP()); raf = requestAnimationFrame(loop); }
+    function attach_(r) {
+      m.localUrl = r.url; au = new Audio(); au.preload = "auto"; au.src = r.url;
+      au.addEventListener("timeupdate", function () { if (!scrub) tm.textContent = dur(au.currentTime); });
+      au.addEventListener("play", function () { if (!raf) raf = requestAnimationFrame(loop); });
+      au.addEventListener("ended", function () { ui(false); setProg(0); tm.textContent = dur(m.dur); root_.classList.add("heard"); });
+      au.addEventListener("pause", function () { ui(false); });
+      au.addEventListener("playing", function () { ui(true); });
+      au.addEventListener("error", function () { ui(false); au = null; m.localUrl = ""; toast("جهازك مش بيدعم تشغيل الرسالة دي"); });
+    }
+    function load() {
       if (au) return Promise.resolve(au);
+      if (loading) return loading;
       var src = m.localUrl ? Promise.resolve({ url: m.localUrl }) : (m.fid ? mediaGet(S && S.bon, m.fid, m.mime) : Promise.reject());
       btn.classList.add("busy");
-      return src.then(function (r) {
-        btn.classList.remove("busy"); if (!r || !r.url) { toast(r && r.err === "expired" ? "انتهت صلاحية الرسالة الصوتية" : "تعذّر تحميل الرسالة الصوتية"); return null; }
-        m.localUrl = r.url; au = new Audio(r.url); au.preload = "auto";
-        au.addEventListener("timeupdate", function () { var d = au.duration && isFinite(au.duration) ? au.duration : (m.dur || 1); var p = Math.min(1, au.currentTime / d); wb.style.setProperty("--p", (p * 100).toFixed(1) + "%"); tm.textContent = dur(au.currentTime); });
-        au.addEventListener("ended", function () { ui(false); wb.style.setProperty("--p", "0%"); tm.textContent = dur(m.dur); });
-        au.addEventListener("pause", function () { ui(false); });
-        au.addEventListener("error", function () { ui(false); toast("جهازك مش بيدعم تشغيل الرسالة دي"); au = null; });
-        return au;
-      }).catch(function () { btn.classList.remove("busy"); return null; });
+      loading = src.then(function (r) {
+        btn.classList.remove("busy"); loading = false;
+        if (!r || !r.url) { want = false; toast(r && r.err === "expired" ? "انتهت صلاحية الرسالة الصوتية" : "تعذّر تحميل الرسالة الصوتية"); return null; }
+        if (!au) attach_(r); return au;
+      }).catch(function () { btn.classList.remove("busy"); loading = false; want = false; return null; });
+      return loading;
+    }
+    function ensure() { return load(); }
+    function playNow(a) {
+      if (audioCur && audioCur !== a) { try { audioCur.pause(); } catch (e) {} }
+      audioCur = a; a.playbackRate = rate; var pr = a.play(); ui(true);
+      if (pr && pr.catch) pr.catch(function () { ui(false); });
     }
     btn.onclick = function (ev) {
       ev.stopPropagation();
-      ensure().then(function (a) {
-        if (!a) return;
-        if (!a.paused) { a.pause(); return; }
-        if (audioCur && audioCur !== a) { try { audioCur.pause(); } catch (e) {} }
-        audioCur = a; a.playbackRate = rate; var pr = a.play(); ui(true); if (pr && pr.catch) pr.catch(function () { ui(false); });
-      });
+      if (au) { if (!au.paused) { au.pause(); return; } playNow(au); return; }
+      if (loading) { want = !want; btn.classList.toggle("want", want); return; }      // لسه بيتحمّل: الضغطات الزيادة متلغيش التشغيل
+      want = true; load().then(function (a) { if (a && want) { want = false; playNow(a); } });
     };
-    wave.onclick = function (ev) { ev.stopPropagation(); ensure().then(function (a) { if (!a) return; var r = wave.getBoundingClientRect(), p = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); var d = a.duration && isFinite(a.duration) ? a.duration : (m.dur || 0); if (d) a.currentTime = d * p; }); };
+    var scrub = false, sp = 0, sid = null;
+    function pAt(x) { var r = wave.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left - 7) / (r.width - 14))); }
+    function dTot() { return au && au.duration && isFinite(au.duration) ? au.duration : (m.dur || 0); }
+    function applySeek() { var d = dTot(); if (au && d) { try { au.currentTime = d * sp; } catch (e) {} } }
+    wave.addEventListener("pointerdown", function (ev) {
+      ev.stopPropagation(); scrub = true; sid = ev.pointerId; sp = pAt(ev.clientX); setProg(sp); tm.textContent = dur((m.dur || 0) * sp);
+      try { wave.setPointerCapture(ev.pointerId); } catch (e) {}
+      root_.classList.add("scrub"); if (!au) load();
+    });
+    wave.addEventListener("pointermove", function (ev) {
+      if (!scrub || ev.pointerId !== sid) return; sp = pAt(ev.clientX); setProg(sp); tm.textContent = dur(dTot() * sp || (m.dur || 0) * sp);
+    });
+    var endScrub = function (ev) {
+      if (!scrub || (ev && ev.pointerId !== sid)) return; scrub = false; root_.classList.remove("scrub");
+      if (au) applySeek(); else load().then(function () { applySeek(); });
+    };
+    wave.addEventListener("pointerup", endScrub); wave.addEventListener("pointercancel", endScrub);
+    wave.addEventListener("click", function (ev) { ev.stopPropagation(); });
     spd.onclick = function (ev) { ev.stopPropagation(); rate = rate === 1 ? 1.5 : rate === 1.5 ? 2 : 1; spd.textContent = rate === 1 ? "١×" : rate === 1.5 ? "١٫٥×" : "٢×"; if (au) au.playbackRate = rate; };
-    if (m.fid && !m.localUrl) mediaGet(S && S.bon, m.fid, m.mime);         // تحميل مسبق
+    if (m.fid || m.localUrl) load().then(function (a) { if (a && want) { want = false; playNow(a); } });         // تحميل مسبق + تجهيز المشغّل
   }
 
   // ---------- قايمة النسخ ----------
@@ -430,9 +544,9 @@
   function downBtn() { var d = $('[data-r="down"]'), show = !atBottom(220); d.hidden = !show; var i = $('[data-r="dn"]'); i.textContent = S && S.newCount ? num(S.newCount) : ""; i.hidden = !(S && S.newCount); }
 
   // ---------- الكتابة والإرسال ----------
-  function autoGrow() { var t = $('[data-r="inp"]'); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 124) + "px"; }
+  function autoGrow() { var t = $('[data-r="inp"]'), mx = Math.max(96, Math.min(240, Math.round((root.innerHeight || 700) * 0.34))); t.style.height = "auto"; var h = Math.min(t.scrollHeight, mx); t.style.height = h + "px"; t.style.overflowY = t.scrollHeight > mx ? "auto" : "hidden"; var ib = t.parentNode; if (ib) ib.classList.toggle("tall", h > 30); }
   function mainBtn() {
-    var has = !!$('[data-r="inp"]').value.trim(), b = $('[data-r="main"]'); b.classList.toggle("mic", !has); b.innerHTML = ic(has ? "send" : "mic"); b.setAttribute("aria-label", has ? "إرسال" : "تسجيل صوتي"); quickBar();
+    var has = !!$('[data-r="inp"]').value.trim(), b = $('[data-r="main"]'); b.classList.toggle("mic", !has); var cb = $('[data-r="camb"]'); if (cb) cb.hidden = has; b.innerHTML = ic(has ? "send" : "mic"); b.setAttribute("aria-label", has ? "إرسال" : "تسجيل صوتي"); quickBar();
   }
   function onInput() {
     autoGrow(); mainBtn(); if (!S) return; S.lastAct = now();
@@ -451,13 +565,13 @@
     queueMsg({ cli: newCli(), from: O.role, kind: "text", text: text, ts: now(), pending: true });
   }
   function queueMsg(m) {
-    var bon = S.bon; m.bon = bon; (OUT[bon] = OUT[bon] || []).push(m); saveOut();
+    var bon = S.bon; m.bon = bon; if (S.reply) { m.rp = S.reply; S.reply = null; rpBar(); } (OUT[bon] = OUT[bon] || []).push(m); saveOut();
     addItem(m); scrollEnd(true); tone("out"); S.lastAct = now(); S.hasMsgs = true;
     if (S.wasTyping) { S.wasTyping = false; }
     flushAll(); kickSoon();
   }
   function saveOut() {
-    var o = {}; Object.keys(OUT).forEach(function (b) { var a = OUT[b].filter(function (m) { return m.kind === "text" && !m.fail; }).map(function (m) { return { cli: m.cli, from: m.from, kind: "text", text: m.text, ts: m.ts, pending: true, bon: m.bon }; }); if (a.length) o[b] = a; });
+    var o = {}; Object.keys(OUT).forEach(function (b) { var a = OUT[b].filter(function (m) { return m.kind === "text" && !m.fail; }).map(function (m) { return { cli: m.cli, from: m.from, kind: "text", text: m.text, ts: m.ts, pending: true, bon: m.bon, rp: m.rp }; }); if (a.length) o[b] = a; });
     sv(KOUT(), o);
   }
   var flushing = false;
@@ -467,6 +581,7 @@
     var m = OUT[bon].filter(function (x) { return !x.fail && !x.sending; })[0];
     flushing = true; m.sending = true;
     var pay = { bon: Number(bon), kind: m.kind, text: m.text || "", cli: m.cli }, pre = Promise.resolve();
+    if (m.rp) pay.rp = m.rp;
     if (m.kind !== "text") {
       pre = blobToB64(m.localBlob).then(function (b) { pay.data = b; pay.mime = (m.localBlob.type || m.mime || "").split(";")[0]; pay.w = m.w; pay.h = m.h; pay.dur = m.dur; pay.pk = m.pk; });
     }
@@ -570,7 +685,7 @@
   function UNsave(bon, id) { SEEN[bon] = { id: Math.max((SEEN[bon] && SEEN[bon].id) || 0, id || 0) }; }
   var persistT = null;
   function persist(now_) {
-    if (!S) return; var go = function () { if (!S) return; var ms = S.items.filter(function (m) { return m.id && !m.pending; }).slice(-MAX_LOCAL).map(function (m) { return { id: m.id, cli: m.cli, from: m.from, kind: m.kind, text: m.text, ts: m.ts, fid: m.fid, mime: m.mime, w: m.w, h: m.h, dur: m.dur, pk: m.pk }; });
+    if (!S) return; var go = function () { if (!S) return; var ms = S.items.filter(function (m) { return m.id && !m.pending; }).slice(-MAX_LOCAL).map(function (m) { return { id: m.id, cli: m.cli, from: m.from, kind: m.kind, text: m.text, ts: m.ts, fid: m.fid, mime: m.mime, w: m.w, h: m.h, dur: m.dur, pk: m.pk, rp: m.rp }; });
       sv(K(S.bon), { msgs: ms, last: S.last, myRead: S.myRead, peerRead: S.peerRead, peerDel: S.peerDel, name: S.name, phone: S.phone }); };
     clearTimeout(persistT); if (now_) go(); else persistT = setTimeout(go, 500);
   }
